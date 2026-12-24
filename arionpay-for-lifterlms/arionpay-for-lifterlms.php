@@ -3,7 +3,7 @@
  * Plugin Name:       ArionPay for LifterLMS
  * Plugin URI:        https://arionpay.com
  * Description:       Sell courses and memberships for Bitcoin, USDT, Litecoin, Ethereum, TRON and more in LifterLMS. The money goes straight to your own wallet.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            ArionPay
@@ -19,7 +19,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ARIONPAY_LLMS_VERSION', '1.0.0' );
+define( 'ARIONPAY_LLMS_VERSION', '1.0.1' );
 
 add_action( 'plugins_loaded', 'arionpay_llms_load', 20 );
 

@@ -153,6 +153,11 @@ class LLMS_Payment_Gateway_ArionPay extends LLMS_Payment_Gateway {
 		$money    = number_format( $amount, 2, '.', '' );
 		$order_id = (int) $order->get( 'id' );
 		$test     = 'test' === $order->get( 'gateway_api_mode' );
+		if ( $test && ! $this->is_test_mode_enabled() ) {
+			// A test invoice can be paid with pretend money: once the gateway is live, an order placed in test mode
+			// gets no payment page (no renewal invoice either), the student makes a new order.
+			throw new \RuntimeException( 'This order was placed in test mode and the gateway is now in live mode.' );
+		}
 		$current  = (array) get_post_meta( $order_id, self::META, true );
 		$attempt  = ( ( $current['key'] ?? '' ) === $key ) ? max( 1, (int) ( $current['attempt'] ?? 1 ) ) : 1;
 		$client   = $this->client();
@@ -286,7 +291,9 @@ class LLMS_Payment_Gateway_ArionPay extends LLMS_Payment_Gateway {
 			$gateway->log( 'ArionPay webhook refused: ' . $e->getMessage() );
 			return new WP_REST_Response( array( 'error' => 'invalid signature' ), 401 );
 		}
-		if ( \ArionPay\Webhook::isTestEvent( $event ) ) {
+		// "Send test webhook" events (ids evt_test_... and inv_test_...) never touch an order. Not the top-level "test"
+		// flag: since ArionPay 2.0.78 real events of test invoices carry it too, and in test mode those still record it.
+		if ( 0 === strpos( (string) $event['id'], 'evt_test_' ) || 0 === strpos( (string) ( $event['data']['invoice']['id'] ?? '' ), 'inv_test_' ) ) {
 			return new WP_REST_Response( array( 'received' => true, 'test' => true ), 200 );
 		}
 		$invoice  = $event['data']['invoice'];
@@ -323,6 +330,15 @@ class LLMS_Payment_Gateway_ArionPay extends LLMS_Payment_Gateway {
 		global $wpdb;
 		$meta = (array) ( $invoice['metadata'] ?? array() );
 		$paid = is_numeric( $invoice['amountFiat'] ?? null ) ? number_format( (float) $invoice['amountFiat'], 2, '.', '' ) : '';
+		// Anyone can pay a test invoice with pretend money on its checkout page: in live mode it never pays an order,
+		// even one made while the gateway was still in test mode.
+		$gateway = self::instance();
+		if ( ! empty( $invoice['test'] ) && ( ! $gateway || ! $gateway->is_test_mode_enabled() ) ) {
+			if ( self::once( $order_id, 'test-in-live-' . ( $invoice['id'] ?? '' ) ) ) {
+				( new LLMS_Order( $order_id ) )->add_note( sprintf( 'ArionPay invoice %s is a TEST invoice (paid with pretend money, no real payment). The gateway is now in live mode, so the payment was NOT recorded.', $invoice['id'] ?? '' ) );
+			}
+			return 'test_in_live';
+		}
 		if ( (int) ( $meta['llms_order_id'] ?? 0 ) !== (int) $order_id || ( $meta['llms_site'] ?? '' ) !== self::site_id()
 			|| '' === $paid || $paid !== (string) ( $meta['llms_amount'] ?? '' ) || strtoupper( (string) ( $invoice['currency'] ?? '' ) ) !== strtoupper( (string) ( $meta['llms_currency'] ?? '' ) ) ) {
 			if ( self::once( $order_id, 'mismatch-' . ( $invoice['id'] ?? '' ) ) ) {

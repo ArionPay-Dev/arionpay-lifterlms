@@ -44,3 +44,7 @@ When the student pays, the order is **Active** again. Trials work as in LifterLM
 - LifterLMS uses one site currency. It must be one ArionPay takes: USD, EUR, GBP, CAD, AUD, CHF, JPY, TRY, AED, INR, BRL, RUB, CNY, SGD, HKD, KRW, MXN, PLN, SEK, NOK, ZAR.
 - Refunds are made from your own wallet; then record the refund on the order by hand.
 - The plugin sends ArionPay the order number, amount, currency and product name. It does not send the student's name or email.
+
+## Changes
+
+- **1.0.1** (security): a TEST invoice, which anyone can pay with pretend money, no longer marks an order paid once the plugin is in live mode, even an order placed while it was still in test mode (by webhook or when the customer comes back from the payment page). Also: in test mode, payments of test invoices are confirmed by the webhook again. Since ArionPay 2.0.78 their webhooks carry `"test": true`, and the plugin took them for "Send test webhook" events and ignored them.
